@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NoFap streak counter</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0f7a63">
+<meta name="claude:search" content="A NoFap streak counter. It counts days, hours, minutes and seconds since you started, shows your best streak and next milestone, and keeps a history of resets. Saved only in your browser.">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);color-scheme:light;--bg:#e9f1ee;--ink:#12302b;--mute:#4f6b65;--card:#fff;--go:#0f7a63;--on:#fff;--track:#c9ddd6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1f1c;--ink:#e6f3ee;--mute:#9bb8b0;--card:#172d29;--go:#54d1ad;--on:#06211a;--track:#27443e}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1f1c;--ink:#e6f3ee;--mute:#9bb8b0;--card:#172d29;--go:#54d1ad;--on:#06211a;--track:#27443e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;line-height:1.5}
+main{max-width:26rem;margin:auto;padding:1.5rem 1.25rem;text-align:center}
+h1{font-size:1.1rem;margin:0 0 1rem}
+.ring{position:relative;width:min(100%,18rem);margin:auto}
+svg{width:100%;transform:rotate(-90deg)}
+circle{fill:none;stroke-width:7}
+.mid{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;font-variant-numeric:tabular-nums}
+#days{font-size:5rem;font-weight:800;line-height:1}
+.mute{color:var(--mute)}
+.card{background:var(--card);border-radius:1rem;padding:1rem;margin-top:1rem;text-align:left}
+button{font:inherit;font-weight:600;width:100%;padding:.85rem;border-radius:.75rem;border:2px solid var(--go);background:var(--go);color:var(--on);margin-top:.75rem;cursor:pointer}
+button.alt{background:none;color:var(--ink)}
+input{font:inherit;width:100%;padding:.6rem;border-radius:.5rem;border:1px solid var(--track);background:var(--bg);color:var(--ink)}
+ul{padding-left:1.1rem;margin:.5rem 0 0}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>NoFap streak</h1>
+<div class="ring">
+<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" stroke="var(--track)"/><circle id="arc" cx="50" cy="50" r="45" stroke="var(--go)" stroke-linecap="round" stroke-dasharray="282.74" stroke-dashoffset="282.74"/></svg>
+<div class="mid"><span id="days">0</span><span>days</span><span class="mute" id="clock">00:00:00</span></div>
+</div>
+<p id="next" class="mute"></p>
+
+<button id="start">Start streak</button>
+<button id="reset" class="alt" hidden>I relapsed</button>
+<div class="card" id="confirm" hidden>
+<label for="why">What triggered it? (optional)</label>
+<input id="why" maxlength="100">
+<button id="yes">Reset streak</button>
+<button id="no" class="alt">Cancel</button>
+</div>
+
+<div class="card">
+<label for="since">Already going? Set your start date</label>
+<input type="datetime-local" id="since">
+</div>
+<div class="card"><strong>Best: <span id="best">0</span> days</strong><ul id="log"></ul></div>
+<p class="mute">Saved only in this browser.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id),KEY='streak-v1',DAY=864e5;
+let s={start:null,best:0,log:[]};
+try{s=Object.assign(s,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
+const elapsed=()=>s.start?Math.max(0,Date.now()-s.start):0;
+const pad=n=>String(n).padStart(2,'0');
+function tick(){
+ const t=elapsed(),d=Math.floor(t/DAY),x=Math.floor(t/1000)%86400;
+ const goals=[1,3,7,14,30,60,90,180,365];
+ const g=goals.find(v=>v>d)||(Math.floor(d/365)+1)*365;
+ $('days').textContent=d;
+ $('clock').textContent=pad(Math.floor(x/3600))+':'+pad(Math.floor(x/60)%60)+':'+pad(x%60);
+ $('arc').style.strokeDashoffset=282.74*(1-Math.min(1,t/(g*DAY)));
+ $('next').textContent=s.start?'Next milestone: '+g+' days':'Start when you’re ready.';
+ $('best').textContent=Math.max(s.best,d);
+ $('start').hidden=!!s.start;
+ $('reset').hidden=!s.start||!$('confirm').hidden;
+}
+function history(){
+ $('log').replaceChildren(...s.log.map(e=>{const li=document.createElement('li');li.textContent=new Date(e.at).toLocaleDateString()+': '+e.days+' days'+(e.why?', '+e.why:'');return li}));
+}
+$('start').onclick=()=>{s.start=Date.now();save();tick()};
+$('reset').onclick=()=>{$('confirm').hidden=false;tick()};
+$('no').onclick=()=>{$('confirm').hidden=true;tick()};
+$('yes').onclick=()=>{
+ const d=Math.floor(elapsed()/DAY);
+ s.best=Math.max(s.best,d);
+ s.log=[{at:Date.now(),days:d,why:$('why').value.trim()},...s.log].slice(0,20);
+ s.start=Date.now();$('why').value='';$('confirm').hidden=true;save();history();tick();
+};
+$('since').onchange=e=>{const v=new Date(e.target.value).getTime();if(v&&v<=Date.now()){s.start=v;save();tick()}};
+history();tick();setInterval(tick,1000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
