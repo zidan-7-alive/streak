@@ -50,6 +50,9 @@ header h1{margin:0}
 #menu{position:fixed;left:0;right:auto;top:0;bottom:0;width:70%;max-width:18rem;border-radius:0 1rem 1rem 0;padding:calc(env(safe-area-inset-top,0px) + 1.5rem) .5rem;box-shadow:0 0 0 100vmax #0008;clip-path:inset(0 -100vmax 0 0)}
 #dots{order:-1}
 header h1{flex:1;padding-right:2.75rem}
+body{touch-action:pan-y;min-height:100vh}
+#menu{transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s,visibility .28s;box-shadow:0 0 0 100vmax rgba(0,0,0,.5)}
+#menu[hidden]{display:block;visibility:hidden;transform:translateX(-100%);box-shadow:0 0 0 100vmax rgba(0,0,0,0)}
 </style>
 </head>
 <body>
@@ -66,6 +69,8 @@ header h1{flex:1;padding-right:2.75rem}
 <p id="next" class="mute"></p>
 
 <button id="start">Start streak</button>
+<button id="urge">I have an urge</button>
+<button id="undo" class="alt" hidden>Undo last reset</button>
 <button id="reset" class="alt" hidden>I relapsed</button>
 <div class="card" id="confirm" hidden>
 <label for="why">What triggered it? (optional)</label>
@@ -79,10 +84,14 @@ header h1{flex:1;padding-right:2.75rem}
 
 
 </div>
+<section id="p-urge" hidden><button class="alt back">Back</button>
+<p id="left" style="font-size:4rem;font-weight:800;margin:1rem 0">10:00</p>
+<div class="card">Urges rise and fade. Until the timer ends:<ul><li>Leave the bed or the room</li><li>Put the phone down or go for a short walk</li><li>Message or talk to someone</li><li>Do one small task</li></ul></div></section>
 <section id="p-leagues" hidden><button class="alt back">Back</button><div class="card"><strong>Leagues</strong><ol id="leagues"></ol></div></section>
 <section id="p-best" hidden><button class="alt back">Back</button><div class="card"><strong>Best: <span id="best">0</span> days</strong><ul id="log"></ul></div></section>
 <section id="p-set" hidden><button class="alt back">Back</button>
 <div class="card"><label class="row">AMOLED black <input type="checkbox" id="amoled"></label></div>
+<div class="card"><strong>Backup</strong><button id="save">Save backup file</button><button id="load" class="alt">Restore from file</button><input type="file" id="file" accept=".json,application/json" hidden><p id="msg" class="mute"></p></div>
 <div class="card">
 <label for="since">Already going? Set your start date</label>
 <input type="datetime-local" id="since">
@@ -121,12 +130,13 @@ $('reset').onclick=()=>{$('confirm').hidden=false;tick()};
 $('no').onclick=()=>{$('confirm').hidden=true;tick()};
 $('yes').onclick=()=>{
  const d=Math.floor(elapsed()/DAY);
+ s.undo={start:s.start,best:s.best,log:s.log,at:Date.now()};
  s.best=Math.max(s.best,d);
  s.log=[{at:Date.now(),days:d,why:$('why').value.trim()},...s.log].slice(0,20);
  s.start=Date.now();$('why').value='';$('confirm').hidden=true;save();history();tick();
 };
 $('since').onchange=e=>{const v=new Date(e.target.value).getTime();if(v&&v<=Date.now()){s.start=v;save();tick()}};
-const show=id=>{['home','p-leagues','p-best','p-set'].forEach(p=>$(p).hidden=p!==id);$('menu').hidden=true};
+const show=id=>{['home','p-urge','p-leagues','p-best','p-set'].forEach(p=>$(p).hidden=p!==id);$('menu').hidden=true};
 $('dots').onclick=e=>{e.stopPropagation();$('menu').hidden=!$('menu').hidden};
 document.addEventListener('click',()=>$('menu').hidden=true);
 document.querySelectorAll('#menu button').forEach(b=>b.onclick=()=>show(b.dataset.p));
@@ -139,9 +149,26 @@ const arm=()=>{if(w||!window.CloseWatcher)return;w=new CloseWatcher();w.onclose=
  else if($('home').hidden){show('home');arm()}
  else $('menu').hidden=false}};
 document.addEventListener('click',arm,true);
-document.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
-document.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;tx=null;
- if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy)){$('menu').hidden=dx<0;arm()}},{passive:true});
+const m=$('menu');let drag=false;
+document.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY;drag=false},{passive:true});
+document.addEventListener('touchmove',e=>{if(tx===null)return;const dx=e.touches[0].clientX-tx,dy=e.touches[0].clientY-ty;
+ if(!drag){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){tx=null;return}if(Math.abs(dx)<10||(m.hidden?dx<0:dx>0))return;drag=true}
+ const W=m.offsetWidth,x=Math.max(-W,Math.min(0,(m.hidden?-W:0)+dx));
+ m.style.transition='none';m.style.visibility='visible';m.style.transform='translateX('+x+'px)';m.style.boxShadow='0 0 0 100vmax rgba(0,0,0,'+.5*(1+x/W)+')'},{passive:true});
+const end=e=>{if(drag&&tx!==null){const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>50)m.hidden=dx<0;arm()}m.style.cssText='';drag=false;tx=null};
+document.addEventListener('touchend',end,{passive:true});
+document.addEventListener('touchcancel',end,{passive:true});
+let until=0;
+$('urge').onclick=()=>{if(until<Date.now())until=Date.now()+6e5;show('p-urge');count()};
+const count=()=>{if(!until)return;const r=Math.max(0,Math.ceil((until-Date.now())/1000));$('left').textContent=r?Math.floor(r/60)+':'+pad(r%60):'Well done'};
+const undoBtn=()=>$('undo').hidden=!(s.undo&&Date.now()-s.undo.at<DAY);
+$('undo').onclick=()=>{const u=s.undo;Object.assign(s,{start:u.start,best:u.best,log:u.log});delete s.undo;save();history();tick();undoBtn()};
+$('yes').addEventListener('click',undoBtn);
+$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));a.download='streak-backup.json';a.click();$('msg').textContent='Saved to your Downloads.'};
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.log)||typeof d.best!=='number')throw 0;
+ s={start:Number(d.start)||null,best:d.best,log:d.log.filter(x=>x&&x.at).slice(0,20),amoled:!!d.amoled};save();theme();history();tick();undoBtn();$('msg').textContent='Restored.'}catch(x){$('msg').textContent='That file is not a streak backup.'}e.target.value=''};
+undoBtn();setInterval(count,1000);
 arm();
 history();tick();setInterval(tick,1000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
