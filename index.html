@@ -31,11 +31,21 @@ ul{padding-left:1.1rem;margin:.5rem 0 0}
 #leagues{list-style:none;padding:0;margin:.5rem 0 0}
 #leagues li{display:flex;justify-content:space-between;padding:.5rem .7rem;border-radius:.5rem}
 #leagues li.on{background:var(--go);color:var(--on);font-weight:700}
+header{position:relative;display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem}
+header h1{margin:0}
+#dots{width:2.75rem;margin:0;padding:.4rem;background:none;border:0;color:var(--ink);font-size:1.6rem}
+#menu{position:absolute;right:0;top:100%;z-index:2;background:var(--card);border:1px solid var(--track);border-radius:.75rem;min-width:12rem}
+#menu button{display:block;margin:0;background:none;border:0;color:var(--ink);text-align:left}
+.row{display:flex;justify-content:space-between;align-items:center}
+.row input{width:1.5rem;height:1.5rem;accent-color:var(--go)}
+:root[data-amoled]{color-scheme:dark;--bg:#000;--card:#0b0b0b;--ink:#f2f2f2;--mute:#a3a3a3;--go:#54d1ad;--on:#000;--track:#262626}
 </style>
 </head>
 <body>
 <main>
-<h1>NoFap streak</h1>
+<header><h1>NoFap streak</h1><button id="dots" aria-label="Menu">☰</button>
+<nav id="menu" hidden><button data-p="p-leagues">Leagues</button><button data-p="p-best">Best and history</button><button data-p="p-set">Settings</button></nav></header>
+<div id="home">
 <div class="ring">
 <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" stroke="var(--track)"/><circle id="arc" cx="50" cy="50" r="45" stroke="var(--go)" stroke-linecap="round" stroke-dasharray="282.74" stroke-dashoffset="282.74"/></svg>
 <div class="mid"><span id="days">0</span><span>days</span><span class="mute" id="clock">00:00:00</span></div>
@@ -52,13 +62,19 @@ ul{padding-left:1.1rem;margin:.5rem 0 0}
 <button id="no" class="alt">Cancel</button>
 </div>
 
+
+
+
+
+</div>
+<section id="p-leagues" hidden><button class="alt back">Back</button><div class="card"><strong>Leagues</strong><ol id="leagues"></ol></div></section>
+<section id="p-best" hidden><button class="alt back">Back</button><div class="card"><strong>Best: <span id="best">0</span> days</strong><ul id="log"></ul></div></section>
+<section id="p-set" hidden><button class="alt back">Back</button>
+<div class="card"><label class="row">AMOLED black <input type="checkbox" id="amoled"></label></div>
 <div class="card">
 <label for="since">Already going? Set your start date</label>
 <input type="datetime-local" id="since">
-</div>
-<div class="card"><strong>Leagues</strong><ol id="leagues"></ol></div>
-<div class="card"><strong>Best: <span id="best">0</span> days</strong><ul id="log"></ul></div>
-<p class="mute">Saved only in this browser.</p>
+</div><p class="mute">Saved only in this browser.</p></section>
 </main>
 <script>
 const $=id=>document.getElementById(id),KEY='streak-v1',DAY=864e5;
@@ -96,7 +112,14 @@ $('yes').onclick=()=>{
  s.start=Date.now();$('why').value='';$('confirm').hidden=true;save();history();tick();
 };
 $('since').onchange=e=>{const v=new Date(e.target.value).getTime();if(v&&v<=Date.now()){s.start=v;save();tick()}};
-history();tick();setInterval(tick,1000);
+const show=id=>{['home','p-leagues','p-best','p-set'].forEach(p=>$(p).hidden=p!==id);$('menu').hidden=true};
+$('dots').onclick=e=>{e.stopPropagation();$('menu').hidden=!$('menu').hidden};
+document.addEventListener('click',()=>$('menu').hidden=true);
+document.querySelectorAll('#menu button').forEach(b=>b.onclick=()=>show(b.dataset.p));
+document.querySelectorAll('.back').forEach(b=>b.onclick=()=>show('home'));
+const theme=()=>{document.documentElement.toggleAttribute('data-amoled',!!s.amoled);$('amoled').checked=!!s.amoled;document.querySelector('meta[name=theme-color]').content=s.amoled?'#000000':'#0f7a63'};
+$('amoled').onchange=e=>{s.amoled=e.target.checked;save();theme()};
+theme();history();tick();setInterval(tick,1000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
