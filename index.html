@@ -28,6 +28,9 @@ button.alt{background:none;color:var(--ink)}
 input{font:inherit;width:100%;padding:.6rem;border-radius:.5rem;border:1px solid var(--track);background:var(--bg);color:var(--ink)}
 ul{padding-left:1.1rem;margin:.5rem 0 0}
 [hidden]{display:none}
+#leagues{list-style:none;padding:0;margin:.5rem 0 0}
+#leagues li{display:flex;justify-content:space-between;padding:.5rem .7rem;border-radius:.5rem}
+#leagues li.on{background:var(--go);color:var(--on);font-weight:700}
 </style>
 </head>
 <body>
@@ -37,6 +40,7 @@ ul{padding-left:1.1rem;margin:.5rem 0 0}
 <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" stroke="var(--track)"/><circle id="arc" cx="50" cy="50" r="45" stroke="var(--go)" stroke-linecap="round" stroke-dasharray="282.74" stroke-dashoffset="282.74"/></svg>
 <div class="mid"><span id="days">0</span><span>days</span><span class="mute" id="clock">00:00:00</span></div>
 </div>
+<p><strong id="rank"></strong></p>
 <p id="next" class="mute"></p>
 
 <button id="start">Start streak</button>
@@ -52,6 +56,7 @@ ul{padding-left:1.1rem;margin:.5rem 0 0}
 <label for="since">Already going? Set your start date</label>
 <input type="datetime-local" id="since">
 </div>
+<div class="card"><strong>Leagues</strong><ol id="leagues"></ol></div>
 <div class="card"><strong>Best: <span id="best">0</span> days</strong><ul id="log"></ul></div>
 <p class="mute">Saved only in this browser.</p>
 </main>
@@ -62,14 +67,18 @@ try{s=Object.assign(s,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
 const elapsed=()=>s.start?Math.max(0,Date.now()-s.start):0;
 const pad=n=>String(n).padStart(2,'0');
+const L=[['Beginner',0],['Novice',10],['Intermediate',30],['Professional',60],['Expert',90],['Master',180],['Grand Master',365],['Enlightened',730]];
+const items=L.map(([n,a],i)=>{const li=document.createElement('li'),x=document.createElement('span'),y=document.createElement('span');x.textContent=n;y.textContent=L[i+1]?a+' to '+(L[i+1][1]-1)+' days':a+'+ days';li.append(x,y);$('leagues').append(li);return li});
 function tick(){
  const t=elapsed(),d=Math.floor(t/DAY),x=Math.floor(t/1000)%86400;
- const goals=[1,3,7,14,30,60,90,180,365];
- const g=goals.find(v=>v>d)||(Math.floor(d/365)+1)*365;
+ const cur=L.filter(l=>d>=l[1]).length-1,up=L[cur+1];
+ const g=up?up[1]:(Math.floor(d/365)+1)*365;
+ items.forEach((li,i)=>li.classList.toggle('on',i===cur));
+ $('rank').textContent=L[cur][0]+' league';
  $('days').textContent=d;
  $('clock').textContent=pad(Math.floor(x/3600))+':'+pad(Math.floor(x/60)%60)+':'+pad(x%60);
  $('arc').style.strokeDashoffset=282.74*(1-Math.min(1,t/(g*DAY)));
- $('next').textContent=s.start?'Next milestone: '+g+' days':'Start when you’re ready.';
+ $('next').textContent=s.start?(up?up[0]:'Next milestone')+' at '+g+' days':'Start when you’re ready.';
  $('best').textContent=Math.max(s.best,d);
  $('start').hidden=!!s.start;
  $('reset').hidden=!s.start||!$('confirm').hidden;
