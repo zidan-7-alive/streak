@@ -47,6 +47,9 @@ header h1{margin:0}
 #emblem svg,.badge svg{width:100%;transform:none;display:block}
 .badge{width:3.5rem;height:3.5rem;border-radius:0}
 #leagues li.on .badge{box-shadow:none}
+#menu{position:fixed;left:0;right:auto;top:0;bottom:0;width:70%;max-width:18rem;border-radius:0 1rem 1rem 0;padding:calc(env(safe-area-inset-top,0px) + 1.5rem) .5rem;box-shadow:0 0 0 100vmax #0008;clip-path:inset(0 -100vmax 0 0)}
+#dots{order:-1}
+header h1{flex:1;padding-right:2.75rem}
 </style>
 </head>
 <body>
@@ -130,7 +133,17 @@ document.querySelectorAll('#menu button').forEach(b=>b.onclick=()=>show(b.datase
 document.querySelectorAll('.back').forEach(b=>b.onclick=()=>show('home'));
 const theme=()=>{document.documentElement.toggleAttribute('data-amoled',!!s.amoled);$('amoled').checked=!!s.amoled;document.querySelector('meta[name=theme-color]').content=s.amoled?'#000000':'#0f7a63'};
 $('amoled').onchange=e=>{s.amoled=e.target.checked;save();theme()};
-theme();history();tick();setInterval(tick,1000);
+theme();let w=null,tx=null,ty=0;
+const arm=()=>{if(w||!window.CloseWatcher)return;w=new CloseWatcher();w.onclose=()=>{w=null;
+ if(!$('menu').hidden){$('menu').hidden=true;arm()}
+ else if($('home').hidden){show('home');arm()}
+ else $('menu').hidden=false}};
+document.addEventListener('click',arm,true);
+document.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+document.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;tx=null;
+ if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy)){$('menu').hidden=dx<0;arm()}},{passive:true});
+arm();
+history();tick();setInterval(tick,1000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
